@@ -1,0 +1,14 @@
+config,group,top1_perf200,top1_full,n_full,target_top1,meets_target,agree_tflite_int8_pct,logits_exact_pct,logit_mae_lsb,logit_max_err_lsb,lane_bits,array_output,k_tile_accumulate,exp_offset,macs_per_inference,sa_cycles_per_inference,array_utilization_pct,cycles_measured,nonfinite
+TFLite FP32 model,reference,87.0,87.19,10000,85.0,True,,,,,32,,,,,,,,
+"TFLite INT8 model (default kernels, XNNPACK)",reference,87.0,86.97,10000,85.0,True,97.97,,,,32,,,,,,,,
+TFLite INT8 model (reference kernels),reference,87.5,87.07,10000,85.0,True,100.0,100.0,0.0,,32,,,,,,,,
+Atalla INT8 int32,atalla-int8,87.5,87.07,10000,85.0,True,100.0,100.0,0.0,0,32,int32,exact,0,12501632,24929,49.0,True,0
+Atalla INT8 fp16/fp16,atalla-int8,86.5,86.9,10000,85.0,True,97.69,18.904,1.7389,11,16,fp16,fp16,-4,12501632,25002,48.8,True,0
+Atalla INT8 fp16/fp32,atalla-int8,86.0,86.96,10000,85.0,True,97.75,20.293,1.642,11,16,fp16,fp32,-4,12501632,25002,48.8,False,0
+Atalla INT8 bf16/bf16,atalla-int8,88.0,86.21,10000,85.0,True,95.59,10.193,3.1797,18,16,bf16,bf16,0,12501632,25002,48.8,False,0
+Atalla INT8 bf16/fp32,atalla-int8,87.0,86.66,10000,85.0,True,96.6,13.916,2.2962,14,16,bf16,fp32,0,12501632,25002,48.8,False,0
+Atalla BF16 bf16/fp32,atalla-float,87.0,87.08,10000,85.0,True,97.26,,,,16,bf16,fp32,,12501632,24929,49.0,True,0
+Atalla BF16 bf16/bf16,atalla-float,87.0,87.05,10000,85.0,True,97.28,,,,16,bf16,bf16,,12501632,24929,49.0,False,0
+Atalla FP16 fp16/fp32,atalla-float,87.5,87.16,10000,85.0,True,97.37,,,,16,fp16,fp32,,12501632,24929,49.0,False,0
+Atalla FP16 fp16/fp16,atalla-float,87.5,87.15,10000,85.0,True,97.38,,,,16,fp16,fp16,,12501632,24929,49.0,False,0
+Atalla E5M2 fp16/fp32,atalla-float,75.5,71.37,10000,85.0,False,75.9,,,,16,e5m2,fp32,,12501632,24929,49.0,False,0

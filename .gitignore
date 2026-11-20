@@ -219,3 +219,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 out/ 
+
+# external benchmark inputs (tools/mlperf_tiny_ic.py)
+data/
+third_party/mlperf-tiny
