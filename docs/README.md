@@ -43,6 +43,7 @@ run a program, read the report, explore a design.
 
 | If you want to… | Read |
 |---|---|
+| run multiple cores and explore a shared write-back L2 | [architecture/multicore-l2.md](architecture/multicore-l2.md) |
 | install, run a first program, read its report | [getting-started.md](getting-started.md) |
 | run a C or assembly program, and read its report | [architecture/scheduler.md](architecture/scheduler.md) |
 | see which units are busy, cycle by cycle | [getting-started.md §2](getting-started.md#see-which-units-work-when) |

@@ -14,6 +14,10 @@ when its B response comes back. Finished rows
 are written to the pad through the send_sram_write callback the scratchpad
 installs; stores read rows back through request_sram_read.
 Statistics: get_stats().
+
+With memory_port set, each burst carries its bytes through an asynchronous
+memory transaction (the multicore L2 path). Responses contain the read data;
+stores never update backing DRAM directly on that path.
 """
 
 from __future__ import annotations
@@ -118,6 +122,7 @@ class Backend(Clocked):
         shared_burst_channel: Optional[SharedDRAMBurstChannel] = None,
         send_sram_write: Optional[Callable[[int, bytes, int, int], bool]] = None,
         send_sram_read: Optional[Callable[[int, int, int], bytes]] = None,
+        memory_port=None,
     ):
         super().__init__()
         self.dram_latency = int(dram_latency)
@@ -133,6 +138,7 @@ class Backend(Clocked):
         self.request_sram_read: Optional[Callable[[int, int, int], bool]] = None
         self.dram: Optional[DRAM] = None
         self.shared_burst_channel = shared_burst_channel
+        self.memory_port = memory_port
 
         # outstanding DRAM bursts being serviced by the (simulated) DRAM
         self._dram_pending: SimQueue[DRAMOperation] = SimQueue(max_size=self.dram_q_depth)
@@ -172,6 +178,8 @@ class Backend(Clocked):
         # - outstanding concurrency is still bounded by dram_q_depth
         if self._dram_pending.is_full() or self.is_busy():
             return False
+        if self.memory_port is not None:
+            return self.memory_port.can_accept()
         if self.shared_burst_channel is not None and not self.shared_burst_channel.can_issue(self._tick):
             return False
         return True
@@ -181,6 +189,20 @@ class Backend(Clocked):
             self.total_backend_stalls += 1
             return False
         reference_cycle = self._tick if self._in_tick else (self._tick + 1)
+        if self.memory_port is not None:
+            def completed(cycle, payload):
+                if not req.is_write:
+                    req.data = payload
+                self._dram_done(req, cycle)
+
+            if not self.memory_port.submit(reference_cycle, req.dram_addr, req.length,
+                                           req.data if req.is_write else None, completed):
+                self.total_backend_stalls += 1
+                return False
+            self._dram_pending.enqueue(req)
+            self.last_op_tick = self._tick
+            self.total_dram_bursts_issued += 1
+            return True
         channel = self.shared_burst_channel
         if getattr(channel, "models_latency", False):
             # The channel times the burst (memory/ramulator.py) and says when it is done.
@@ -478,7 +500,11 @@ class Backend(Clocked):
         For stores: check for transaction completion.
         """
         if not req.is_write:
-            if self.dram is not None:
+            if self.memory_port is not None:
+                payload = req.data
+                if payload is None or len(payload) != req.length:
+                    raise RuntimeError("memory port returned an invalid DMA payload")
+            elif self.dram is not None:
                 payload = self.dram.read(req.dram_addr, req.length)
             else:
                 # Fallback payload for older tests that do not attach a DRAM.
@@ -502,7 +528,7 @@ class Backend(Clocked):
                     # Try to issue more subreqs if queue space is available
                     self.backend_to_dram_issue_row_load_subreqs(tx)
         else:
-            if self.dram is not None and req.data is not None:
+            if self.memory_port is None and self.dram is not None and req.data is not None:
                 self.dram.write(req.dram_addr, req.data)
             # DRAM write completed
             # Check for store transaction completion

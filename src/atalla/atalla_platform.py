@@ -48,6 +48,7 @@ from base.sched import CompositeClocked
 from memory.axi import BEAT_BYTES, AXIBus, AXIParams, FixedLatencyDRAM
 from memory.backend import Backend
 from memory.bus import BusMaster
+from memory.core_memory import CoreMemoryPorts
 from memory.dram import DRAM, DRAM_BURST_BYTES
 from scheduler.core import SchedulerCore
 
@@ -106,7 +107,7 @@ class AtallaPlatform:
     backends: List[Backend]
     vls_bridges: List[Any]
     sysarr_bridge: GSAUTPUBridge
-    ports: Dict[str, BusMaster]
+    ports: Dict[str, Any]
     root: CompositeClocked
     perf: Optional[PerfMonitor] = None
     activity: Optional[ActivityProbe] = None
@@ -172,6 +173,7 @@ def build_atalla_platform(program: Dict[int, int], data: Optional[Dict[int, int]
                           dram_channel: Any = None,
                           axi: Optional[bool] = None,
                           axi_params: Optional[AXIParams] = None,
+                          memory_ports: Optional[CoreMemoryPorts] = None,
                           **core_kw) -> AtallaPlatform:
     """`program` and `data` as load_program_text returns them; `data` words
     go into DRAM. `systolic_array` is "meissa" (the RTL's) or "tpu"; extra
@@ -196,7 +198,12 @@ def build_atalla_platform(program: Dict[int, int], data: Optional[Dict[int, int]
     `axi` puts the AXI bus between the masters and DRAM (`axi_params` sizes
     it); by default there is one exactly when `dram_channel` is given. With
     no `dram_channel`, the bus's DRAM answers in `dram_latency` cycles, and
-    `burst_bytes` gives way to 8-byte beats."""
+    `burst_bytes` gives way to 8-byte beats. `memory_ports` supplies an external
+    hierarchy for all six masters (used by build_multicore_platform). Its
+    loader owns initialization; it cannot be combined with data, AXI or a
+    private dram_channel. The original single-core path remains the default."""
+    if memory_ports is not None and (data or dram_channel is not None or axi):
+        raise ValueError("external memory_ports cannot be combined with data, AXI or dram_channel")
     use_axi = (dram_channel is not None) if axi is None else bool(axi)
     parts = build_tpu_platform(dtype="bf16", lane_count=lane_count,
                                systolic_array=systolic_array,
@@ -208,7 +215,18 @@ def build_atalla_platform(program: Dict[int, int], data: Optional[Dict[int, int]
         dram.write(int(addr), (int(word) & MASK32).to_bytes(4, "little"))
 
     bus = None
-    if use_axi:
+    word_memory = None
+    if memory_ports is not None:
+        if len(memory_ports.scratchpads) != len(backends):
+            raise ValueError("external memory needs one port for every scratchpad")
+        dram = memory_ports.dram
+        for backend, port in zip(backends, memory_ports.scratchpads):
+            backend.attach_dram(dram)
+            backend.shared_burst_channel = None
+            backend.memory_port = port
+        ports = {"icache": memory_ports.icache, "dcache": memory_ports.dcache}
+        word_memory = memory_ports.words
+    elif use_axi:
         if dram_channel is None:
             dram_channel = FixedLatencyDRAM(dram_latency)
         bus = AXIBus(dram_channel, axi_params)
@@ -223,7 +241,7 @@ def build_atalla_platform(program: Dict[int, int], data: Optional[Dict[int, int]
                                  burst_bytes=burst_bytes)
                  for name in ("icache", "dcache")}
     core = SchedulerCore(program, vector_core=vc, backends=backends,
-                         memory=DramWords(dram), icache_port=ports["icache"],
+                         memory=word_memory if word_memory is not None else DramWords(dram), icache_port=ports["icache"],
                          dcache_port=ports["dcache"], **core_kw)
     if warm_icache:
         core.warm_icache()

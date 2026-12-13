@@ -77,6 +77,11 @@ REPOSITORY LAYOUT
 GETTING STARTED
 ---------------
 
+For independent cores sharing a banked write-back L2, use
+`atalla-sim multicore program.elf --cores 4 --l2-banks 4 --block-size 64`.
+See docs/architecture/multicore-l2.md for address ownership, configuration,
+arbitration, experiment reports, and the Python API.
+
     git clone --recurse-submodules git@github.com:Purdue-SoCET/atalla-sim.git
     cd atalla-sim && python3 -m venv .venv && . .venv/bin/activate   # Python >= 3.9
     pip install -e '.[test]'       # numpy, pytest, and the `atalla-sim` command

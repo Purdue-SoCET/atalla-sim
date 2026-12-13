@@ -204,9 +204,15 @@ def _doctor(argv):
     return doctor.main(argv)
 
 
+def _multicore(argv):
+    from atalla.multicore_runner import main
+    return main(argv)
+
+
 #: name -> (handler, one-line help). Handlers take the remaining arguments
 #: and return an exit status (None is 0).
 COMMANDS = {
+    "multicore": (_multicore, "run independent cores sharing a banked write-back L2 and DRAM"),
     "run": (_run, "run a program on the whole machine (a kernel name, .c, .in or .elf)"),
     "bench": (_bench, "cycles and simulator speed on the reference kernels, against the baseline"),
     "gallery": (_gallery, "a static site of traces for the reference kernels, ready to host"),

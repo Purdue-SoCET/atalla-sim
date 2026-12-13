@@ -1,4 +1,5 @@
 """atalla-sim new-component (src/atalla/new_component.py): what it writes runs and passes."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,8 +18,8 @@ def test_the_generated_component_and_test_pass(tmp_path):
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                         str(test)], cwd=str(tmp_path), stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, universal_newlines=True,
-                       env={"PYTHONPATH": "%s:%s" % (tmp_path / "src", ROOT / "src"),
-                            "PATH": "/usr/bin:/bin"})
+                       env=dict(os.environ, PYTHONPATH=os.pathsep.join(
+                           (str(tmp_path / "src"), str(ROOT / "src")))))
     assert p.returncode == 0, p.stdout
     assert "2 passed" in p.stdout
 
